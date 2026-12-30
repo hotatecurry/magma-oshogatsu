@@ -143,7 +143,7 @@ const mid = (k, x, y, z = 1) => { const i = art[k], w = i.width * z, h = i.heigh
 const buttons = LIST.map((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.onclick = e => { if (e.detail) b.blur(); choose(i); }; $('board').append(b); return b; });
 const place = () => buttons.forEach((b, i) => { const [x, y, w, h] = EMA(i); b.style.cssText = `left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%`; }); place();
 const gate = document.createElement('button'); gate.type = 'button'; gate.style.cssText = 'inset:0;width:100%;height:100%'; gate.setAttribute('aria-label', 'タップではじめる'); gate.onclick = () => {
-  if (open || busy || still) return; wake(); if (opT) return opSkip(); grab('mochi').then(o => { if (ac && !bank.done) unpack(o); }).catch(() => {});
+  if (open || busy || still || soto) return; wake(); if (opT) return opSkip(); grab('mochi').then(o => { if (ac && !bank.done) unpack(o); }).catch(() => {});
   if (first(SEEN)) curtain(() => begin(OP)); else enterMenu();
 };
 let rerun = false;   // 「思い出」から見返している芝居
@@ -152,9 +152,27 @@ function begin(a, again = false) { act = a; rerun = again; opT = opAt = 1; open 
 function enterMenu() { const drop = opT && act === IK && !rerun; opT = 0; rerun = false; open = true; gate.remove(); if (drop) fall(); label(); }
 /** 初喧嘩の札を落とし始める */
 function fall() { five = true; waitT = 0; dropT = DROP.all; play('fx_slap', .7, .8); place(); } $('board').append(gate);
+// ---- X の中のブラウザで開いた人への案内(2026-12-31、本人の案。台詞も本人の文なので変えない)。X の中の記録は、Safari や Chrome とは別になる。題名の前に1枚だけ出す。始めは「ブラウザで開く」だけで、外へ出られなかった人にだけ、コピーと「このまま遊ぶ」を出す(本人が選んだ)
+const peek = k => { try { return localStorage.getItem(k); } catch { return null; } }, SOTO = 'oshogatsu-soto', UA = navigator.userAgent; let soto = /Twitter(?!bot)/i.test(UA) && peek(SOTO) !== '1';   // 1=「このまま遊ぶ」を押した。もう出さない(記録が残らない所なら、毎回出る) 2=「ブラウザで開く」を押したことがある。始めから3つとも出す
+const HERE = location.host + location.pathname, plateB = (k, s, el = 'button') => { const b = document.createElement(el); if (el === 'button') b.type = 'button'; b.draggable = false; b.setAttribute('aria-label', s); b.style.cssText = `position:absolute;border-radius:6px;left:${32 / W * 100}%;width:${176 / W * 100}%;height:${32 / H * 100}%;background:url(${window.ART['s_' + k]}) 0 0/100% 100%;image-rendering:pixelated`; return b; };
+const sotoB = !soto ? [] : [plateB('open', 'ブラウザで開く', 'a'), plateB('copy', 'リンクをコピー'), plateB('stay', 'このまま遊ぶ')]; let sotoT = 0;
+/** 押す所を並べる。始めは1つ。外へ出られなかったら、残りの2つを足す */
+function sotoSet(more) { sotoB.forEach((b, i) => { b.hidden = i > 0 && !more; b.style.top = (more ? [250, 286, 322] : [262, 0, 0])[i] / H * 100 + '%'; }); }
+if (soto) {
+  const [go, copy, stay] = sotoB; gate.hidden = true; $('board').append(...sotoB); let tried = peek(SOTO) === '2'; try { tried = tried || !!(history.state && history.state.soto); } catch {} sotoSet(tried);   // 飛んだ先が「開けません」の画面だった時に、戻って来ても詰まないように。覚えておけない所のために、履歴にも書く
+  go.href = /Android/i.test(UA) ? `intent://${HERE}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end` : `x-safari-https://${HERE}`;   // iPhone は Safari だけ。Android は、いつものブラウザ。どちらも正式に約束された手ではないので、だめな時の道(コピー)を残す
+  go.onclick = e => { if (still || busy) { e.preventDefault(); return; } try { localStorage.setItem(SOTO, '2'); } catch {} try { history.replaceState({ soto: 1 }, ''); } catch {} clearTimeout(sotoT); sotoT = setTimeout(() => { if (soto) sotoSet(true); }, 1500); };
+  copy.onclick = async () => {
+    if (still || busy) return; const u = 'https://' + HERE; let ok = false; try { await navigator.clipboard.writeText(u); ok = true; } catch { const t = document.createElement('textarea'); t.value = u; t.readOnly = true; t.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px;user-select:text;-webkit-user-select:text'; document.body.append(t); t.select(); t.setSelectionRange(0, u.length); try { ok = document.execCommand('copy'); } catch {} t.remove(); }
+    if (ok) { copy.style.backgroundImage = `url(${window.ART.s_done})`; copy.setAttribute('aria-label', 'コピーした！'); setTimeout(() => { copy.style.backgroundImage = `url(${window.ART.s_copy})`; copy.setAttribute('aria-label', 'リンクをコピー'); }, 2000); }
+  };
+  stay.onclick = () => { if (still || busy) return; clearTimeout(sotoT); try { localStorage.setItem(SOTO, '1'); } catch {} curtain(() => { soto = false; for (const b of sotoB) b.remove(); gate.hidden = false; }); };
+}
+/** 案内の画面。題名の下で、マグマが一服しながら言う */
+function outside() { mid('head1', 120, 16); mid('head2', 120, 48); c.save(); c.translate(0, 240 - FOOT); ippuku(100, frame % 300, true); c.restore(); c.drawImage(art.soto, Math.round(120 - art.soto.width / 2), 136 - art.soto.height); }
 function label() { buttons.forEach((b, i) => { const q = LIST[i]; b.hidden = !open || i > 3 && !five; b.setAttribute('aria-label', q.game ? q.name + (stamps[q.game] ? '(済)' : '') : 'じゅんび中'); }); $('mute').textContent = mute ? '音を出す' : '音を消す'; $('trial').hidden = !TRIAL || !open; $('wipe').hidden = !open; $('album').hidden = !open || !MOVIES.some(m => m.seen()); $('trial').textContent = ready() ? '試し：まっさら' : '試し：4本済み'; }
 // ---- 記録を消す。遊ぶ人のブラウザが覚えている物は、これで全部。ゲームが新しく覚える物を足したら、ここにも足す(同じ置き場所を使うほかのページの物は消さない)
-const KEPT = [KEY, SEEN, IKARI, 'mochi-seen', 'hane-seen', 'matsu-seen', 'tako-seen', 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-keys', 'magma-taiketsu-seen']; let sureAt = 0;   // ハンコ・オープニングと怒る芝居を見た印・説明を見た印・使える相手・ボタンの割り当て
+const KEPT = [KEY, SEEN, IKARI, 'mochi-seen', 'hane-seen', 'matsu-seen', 'tako-seen', 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-keys', 'magma-taiketsu-seen', SOTO]; let sureAt = 0;   // ハンコ・オープニングと怒る芝居を見た印・説明を見た印・使える相手・ボタンの割り当て
 function forget(keys) { stamps = {}; five = false; waitT = dropT = downT = 0; fresh = ''; for (const k of keys) try { localStorage.removeItem(k); } catch {} }
 /** 念押しを出す・しまう。出ている間は、後ろのメニューを押せない */
 function sure(on) { $('sure').hidden = !on; $('menu').inert = on; sureAt = performance.now(); (on ? $('keep') : $('wipe')).focus(); }
@@ -209,7 +227,7 @@ function opening() {
 }
 function draw() {
   c.setTransform(3, 0, 0, 3, 0, 0); c.imageSmoothingEnabled = false; if (opT) return act === IK ? anger() : opening(); c.drawImage(art.bg, 0, 0);
-  if (!open) { mid('small', 120, 96); mid('big', 120, 146); if (frame % 60 < 42) mid('go', 120, 316); return; }
+  if (soto) return outside(); if (!open) { mid('small', 120, 96); mid('big', 120, 146); if (frame % 60 < 42) mid('go', 120, 316); return; }
   c.fillStyle = 'rgba(28,20,60,.28)'; c.fillRect(0, 0, W, H); if (shake > .4 && !calm) c.translate(0, frame % 2 ? Math.round(shake) : -Math.round(shake)); mid('head1', 120, 16); mid('head2', 120, 48);
   LIST.forEach((q, i) => {
     if (i > 3 && !five) return; const [x, y0, w, h] = EMA(i), n = i > 3 && dropT ? DROP.all - dropT : DROP.all, y = y0 - lift(n); if (n < DROP.all) shade(n, x, y0, w, h); if (n < DROP.fall) return; c.drawImage(art[(five && i < 4 ? 'mini' : 'ema') + i], x, y + (held === i && q.game ? 2 : 0)); if (n >= DROP.hit && n < DROP.all) dust(n - DROP.hit, x, y0, w, h); if (!q.game || !stamps[q.game]) return;
@@ -222,7 +240,7 @@ function tick() { frame++; shake *= .8; if (opT && !busy) opTick(); if (downT > 
   if (open && !five && !busy && !fresh && $('sure').hidden && $('omoide').hidden && ready() && ++waitT > 45) { waitT = 0; if (first(IKARI)) curtain(() => begin(IK)); else { fall(); label(); } } else if (dropT > 0) { const n = DROP.all - --dropT; if (n === DROP.hit) { play('fx_slam', 1, .7); play('fx_thud', 1, .7); shake = 12; } else if (n === DROP.hop) { play('fx_thud', .5, .9); shake = 3; } } }   // 最後のハンコの少し後に、若手が怒る芝居。その後、初喧嘩の札が落ちてくる
 function loop(t) { padUp(); if (lying() !== side) turn(); if (side && Math.floor(t / 50) !== sideN) { sideN = Math.floor(t / 50); refuse(t); } if (still) { last = t; rest = 0; requestAnimationFrame(loop); return; } rest = Math.min(80, rest + t - last); last = t; if (room) { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; if (hold) tickGo(); tickAsk(); } if (hold) drawGo(); if (room.ask.t) drawAsk(); watch(); } else { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; tick(); } tickSong(); draw(); } requestAnimationFrame(loop); }
 addEventListener('resize', fit); new ResizeObserver(fit).observe($('wall')); fit(); label(); document.addEventListener('touchmove', e => { if (!e.composedPath().some(n => n.id === 'waza' || n.id === 'menu' && n !== $('menu'))) e.preventDefault(); }, { passive: false });   // 初喧嘩の技表とボタンの設定だけは、指で送れる
-addEventListener('keydown', e => { if (!open && !still && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); gate.click(); } });
-window.__menu = { get open() { return open; }, get room() { return room; }, get ac() { return ac; }, get busy() { return busy; }, get mute() { return mute; }, get stamps() { return stamps; }, get downT() { return downT; }, get frame() { return frame; }, get out() { return out; }, get side() { return side; }, get still() { return still; }, get ask() { return room && room.ask.t > ARM ? (room.ask.win ? ['back'] : ['retry', 'back']) : null; }, get hold() { return hold || (room && room.fresh() ? 1 : 0); }, get five() { return five; }, get dropT() { return dropT; }, get opT() { return opT; }, set opT(v) { opT = v; }, OP, IK, get act() { return act; }, set act(v) { act = v; }, draw, song, bank, buttons, leave, choose, KEPT, MOVIES, get rerun() { return rerun; } };
+addEventListener('keydown', e => { if (!open && !still && !soto && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); gate.click(); } });
+window.__menu = { get open() { return open; }, get room() { return room; }, get ac() { return ac; }, get busy() { return busy; }, get mute() { return mute; }, get stamps() { return stamps; }, get downT() { return downT; }, get frame() { return frame; }, get out() { return out; }, get side() { return side; }, get still() { return still; }, get ask() { return room && room.ask.t > ARM ? (room.ask.win ? ['back'] : ['retry', 'back']) : null; }, get hold() { return hold || (room && room.fresh() ? 1 : 0); }, get five() { return five; }, get dropT() { return dropT; }, get opT() { return opT; }, set opT(v) { opT = v; }, OP, IK, get act() { return act; }, set act(v) { act = v; }, draw, song, bank, buttons, leave, choose, KEPT, MOVIES, get rerun() { return rerun; }, get soto() { return soto; } };
 flat.addEventListener('change', turn); addEventListener('resize', turn); Promise.all(load).then(() => { turn(); last = performance.now(); draw(); wait(''); requestAnimationFrame(t => { last = t; loop(t); }); heavy(); });
 }
