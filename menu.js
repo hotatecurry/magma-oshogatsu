@@ -100,7 +100,7 @@ function curtain(f) { if (busy) return; busy = true; cutSong(); $('veil').classL
 let ready2 = false, loading = false, want = null; const wait = s => { $('boot').textContent = s; $('boot').hidden = !s; };
 function heavy() {
   if (ready2 || loading) return; loading = true;
-  window.bring('games.js?v=4e147c05').then(() => { tune(); ready2 = true; loading = false; const f = want; want = null; if (f) { wait(''); busy = false; f(); } ['mochi', 'hane', 'matsu', 'tako', 'vs'].reduce((p, n) => p.then(() => grab(n)).catch(() => {}), Promise.resolve()); },
+  window.bring('games.js?v=7a069a68').then(() => { tune(); ready2 = true; loading = false; const f = want; want = null; if (f) { wait(''); busy = false; f(); } ['mochi', 'hane', 'matsu', 'tako', 'vs'].reduce((p, n) => p.then(() => grab(n)).catch(() => {}), Promise.resolve()); },
     () => { loading = false; if (!want) return; want = null; busy = false; wait('うまく よみこめなかった\nタップで もどる'); $('boot').onclick = () => { $('boot').onclick = null; wait(''); }; });
 }
 /** ゲーム本体が要ることをする。まだ読めていなければ、待たせてから */
