@@ -105,7 +105,7 @@ function heavy() {
 }
 /** ゲーム本体が要ることをする。まだ読めていなければ、待たせてから */
 function need(f) { want = f; busy = true; wait('よみこみ中…'); heavy(); }
-function choose(i) { const q = LIST[i]; if (!open || room || busy || i > 3 && (!five || dropT)) return; if (!q.game) { play('fx_thud', .5, 1.4); return; } if (!ready2) return need(() => choose(i)); play('fx_slap', .8, 1.1); curtain(() => { $('menu').hidden = true; fresh = ''; downT = 0; enter(q.game); }); }
+function choose(i) { const q = LIST[i]; if (!open || room || busy || i > 3 && (!five || dropT)) return; if (!q.game) { play('fx_thud', .5, 1.4); return; } if (!ready2) return need(() => choose(i)); mum(); play('fx_slap', .8, 1.1); curtain(() => { $('menu').hidden = true; fresh = ''; downT = 0; enter(q.game); }); }
 function leave() { if (!room || busy) return; curtain(() => { room.end(); room = null; hold = 0; pile.length = 0; $('menu').hidden = false; downT = fresh ? PRESS : 0; fit(); label(); }); }
 /** 初めて勝ったら覚えておき、メニューに戻った時にハンコを押す。もう済んでいれば何もしない */
 function watch() { const q = LIST.find(e => e.game === room.name); if (!stamps[room.name] && q.won(room.win)) { fresh = room.name; stamps[room.name] = 1; try { localStorage.setItem(KEY, JSON.stringify(stamps)); } catch {} } }
@@ -152,6 +152,15 @@ function begin(a, again = false) { act = a; rerun = again; opT = opAt = 1; open 
 function enterMenu() { const drop = opT && act === IK && !rerun; opT = 0; rerun = false; open = true; gate.remove(); if (drop) fall(); label(); }
 /** 初喧嘩の札を落とし始める */
 function fall() { five = true; waitT = 0; dropT = DROP.all; play('fx_slap', .7, .8); place(); } $('board').append(gate);
+// ---- マグマの一言(2026-12-31、本人が選んだ文なので変えない)。初めてハンコが落ちた少し後に、1回だけ。記録が本当に残っている時だけ言う
+const KIROKU = 'oshogatsu-kiroku', SAY = { wait: 40, guard: 30, end: 420 }; let sayW = 0, sayT = 0;   // wait=ハンコが落ちてから出るまで guard=出てすぐの連打を受けない end=ひとりでに消えるまで(コマ)。sayW=出るまでの残り sayT=出てからのコマ
+const cover = document.createElement('button'); cover.type = 'button'; cover.style.cssText = 'inset:0;width:100%;height:100%'; cover.setAttribute('aria-label', '記録は残してあるから、いつやめてもいいぞ。'); cover.onclick = () => { if (still || busy || sayT < SAY.guard) return; play('fx_slap', .7, 1.1); mum(); };
+/** k のハンコが落ちた時に呼ぶ。X の中は、記録が残るか確かめられていないので言わない。4本そろった時は、若手が怒る芝居に譲る */
+function promise(k) { if (first(KIROKU) && !ready() && !/Twitter/i.test(navigator.userAgent) && (kept(KEY) || '').includes(`"${k}"`)) sayW = SAY.wait; }
+/** 引っ込める。出る前なら、取りやめて次の機会に回す */
+function mum() { sayW = 0; if (!sayT) return; sayT = 0; cover.remove(); try { localStorage.setItem(KIROKU, '1'); } catch {} }
+function tickSay() { if (sayT) { if (++sayT > SAY.end) mum(); } else if (sayW && $('sure').hidden && $('omoide').hidden && --sayW === 0) { sayT = 1; play('koto52', .6); $('board').append(cover); cover.focus({ preventScroll: true }); } }
+function drawSay() { c.globalAlpha = Math.min(1, sayT / 10); c.fillStyle = 'rgba(16,10,28,.66)'; c.fillRect(0, 0, W, H); ippuku(108, (sayT + 72) % 300, true); c.globalAlpha = Math.min(1, sayT / 10); c.drawImage(art.kiroku, Math.round(W / 2 - art.kiroku.width / 2), FOOT - 98 - art.kiroku.height); c.globalAlpha = 1; }
 // ---- X の中のブラウザで開いた人への案内(2026-12-31、本人の案。台詞も本人の文なので変えない)。X の中の記録は、Safari や Chrome とは別になる。題名の前に1枚だけ出す。始めは「ブラウザで開く」だけで、外へ出られなかった人にだけ、コピーと「このまま遊ぶ」を出す(本人が選んだ)
 const peek = k => { try { return localStorage.getItem(k); } catch { return null; } }, SOTO = 'oshogatsu-soto', UA = navigator.userAgent; let soto = /Twitter(?!bot)/i.test(UA) && peek(SOTO) !== '1';   // 1=「このまま遊ぶ」を押した。もう出さない(記録が残らない所なら、毎回出る) 2=「ブラウザで開く」を押したことがある。始めから3つとも出す
 const HERE = location.host + location.pathname, plateB = (k, s, el = 'button') => { const b = document.createElement(el); if (el === 'button') b.type = 'button'; b.draggable = false; b.setAttribute('aria-label', s); b.style.cssText = `position:absolute;border-radius:6px;left:${32 / W * 100}%;width:${176 / W * 100}%;height:${32 / H * 100}%;background:url(${window.ART['s_' + k]}) 0 0/100% 100%;image-rendering:pixelated`; return b; };
@@ -172,12 +181,12 @@ if (soto) {
 function outside() { mid('head1', 120, 16); mid('head2', 120, 48); c.save(); c.translate(0, 240 - FOOT); ippuku(100, frame % 300, true); c.restore(); c.drawImage(art.soto, Math.round(120 - art.soto.width / 2), 136 - art.soto.height); }
 function label() { buttons.forEach((b, i) => { const q = LIST[i]; b.hidden = !open || i > 3 && !five; b.setAttribute('aria-label', q.game ? q.name + (stamps[q.game] ? '(済)' : '') : 'じゅんび中'); }); $('credit').hidden = open || opT > 0; $('mute').textContent = mute ? '音を出す' : '音を消す'; $('trial').hidden = !TRIAL || !open; $('wipe').hidden = !open; $('album').hidden = !open || !MOVIES.some(m => m.seen()); $('trial').textContent = ready() ? '試し：まっさら' : '試し：4本済み'; }
 // ---- 記録を消す。遊ぶ人のブラウザが覚えている物は、これで全部。ゲームが新しく覚える物を足したら、ここにも足す(同じ置き場所を使うほかのページの物は消さない)
-const KEPT = [KEY, SEEN, IKARI, 'mochi-seen', 'hane-seen', 'matsu-seen', 'tako-seen', 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-keys', 'magma-taiketsu-seen', SOTO]; let sureAt = 0;   // ハンコ・オープニングと怒る芝居を見た印・説明を見た印・使える相手・ボタンの割り当て
-function forget(keys) { stamps = {}; five = false; waitT = dropT = downT = 0; fresh = ''; for (const k of keys) try { localStorage.removeItem(k); } catch {} }
+const KEPT = [KEY, SEEN, IKARI, 'mochi-seen', 'hane-seen', 'matsu-seen', 'tako-seen', 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-keys', 'magma-taiketsu-seen', SOTO, KIROKU]; let sureAt = 0;   // ハンコ・オープニングと怒る芝居を見た印・説明を見た印・使える相手・ボタンの割り当て
+function forget(keys) { mum(); stamps = {}; five = false; waitT = dropT = downT = 0; fresh = ''; for (const k of keys) try { localStorage.removeItem(k); } catch {} }
 /** 念押しを出す・しまう。出ている間は、後ろのメニューを押せない */
 function sure(on) { $('sure').hidden = !on; $('menu').inert = on; sureAt = performance.now(); (on ? $('keep') : $('wipe')).focus(); }
 $('sure').firstElementChild.style.backgroundImage = `url(${window.ART.sure})`; $('keep').style.backgroundImage = `url(${window.ART.b_keep})`; $('gone').style.backgroundImage = `url(${window.ART.b_wipe})`;
-$('wipe').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || busy || still || !$('sure').hidden) return; play('fx_slap', .7, .9); sure(true); };
+$('wipe').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || busy || still || !$('sure').hidden) return; mum(); play('fx_slap', .7, .9); sure(true); };
 $('keep').onclick = () => { if (still) return; play('fx_slap', .7, 1.1); sure(false); };
 $('gone').onclick = () => { if (still || $('sure').hidden || performance.now() - sureAt < 400) return; forget(KEPT); place(); label(); play('fx_slam', .8, .8); sure(false); };   // 出てすぐの0.4秒は、連打のはずみとみて受けない
 addEventListener('keydown', e => { if ($('sure').hidden || still) return; if (e.key === 'Escape') { e.preventDefault(); $('keep').click(); } else if (e.key === 'ArrowLeft') $('keep').focus(); else if (e.key === 'ArrowRight') $('gone').focus(); });
@@ -187,11 +196,11 @@ const MOVIES = [{ k: 'op', seen: () => !first(SEEN), run: () => curtain(() => be
 for (const m of MOVIES) { const b = m.b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', { op: 'オープニング', ik: '若手、怒る', end: 'エンディング', tono: 'おまけ' }[m.k]); b.style.backgroundImage = `url(${window.ART['om_' + m.k]})`; b.onclick = () => { if (still || busy || $('omoide').hidden) return; play('fx_slap', .8, 1.1); album(false); m.run(); }; $('om-back').before(b); }
 $('om-head').src = window.ART.om; art.om.decode().catch(() => {}).then(() => $('om-head').style.setProperty('--w', art.om.width + 'px')); $('om-back').style.backgroundImage = `url(${window.ART.b_back})`;
 function album(on) { for (const m of MOVIES) m.b.hidden = !m.seen(); $('omoide').hidden = !on; $('menu').inert = on; (on ? MOVIES.find(m => m.seen()).b : $('album')).focus(); }
-$('album').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || busy || still || !$('omoide').hidden || !MOVIES.some(m => m.seen())) return; play('fx_slap', .7, .9); album(true); };
+$('album').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || busy || still || !$('omoide').hidden || !MOVIES.some(m => m.seen())) return; mum(); play('fx_slap', .7, .9); album(true); };
 $('om-back').onclick = () => { if (still) return; play('fx_slap', .7, 1.1); album(false); };
 addEventListener('keydown', e => { if ($('omoide').hidden || still) return; if (e.key === 'Escape') { e.preventDefault(); $('om-back').click(); return; } const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!d) return; e.preventDefault(); const L = [...$('omoide').querySelectorAll('button:not([hidden])')], i = L.indexOf(document.activeElement); L[Math.max(0, Math.min(L.length - 1, i + d))].focus(); });
 /** 試し用。4本とも済んだ所にする。もう済んでいれば、初喧嘩の記録も含めて、初めて遊ぶ所に戻す */
-$('trial').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || busy) return; if (ready()) forget([SEEN, IKARI, 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-seen']); else for (const q of LIST.slice(0, 4)) stamps[q.game] = 1; try { localStorage.setItem(KEY, JSON.stringify(stamps)); } catch {} place(); label(); };
+$('trial').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || busy) return; mum(); if (ready()) forget([SEEN, IKARI, KIROKU, 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-seen']); else for (const q of LIST.slice(0, 4)) stamps[q.game] = 1; try { localStorage.setItem(KEY, JSON.stringify(stamps)); } catch {} place(); label(); };
 $('mute').onclick = e => { mute = !mute; label(); if (e.detail) e.target.blur(); };
 let held = -1; buttons.forEach((b, i) => { b.addEventListener('pointerdown', () => { held = i; }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(k, () => { held = -1; }); });
 /** 初喧嘩の札の、地面からの高さ。加速して落ち、着いてから1度だけ跳ねる */
@@ -232,15 +241,15 @@ function draw() {
   LIST.forEach((q, i) => {
     if (i > 3 && !five) return; const [x, y0, w, h] = EMA(i), n = i > 3 && dropT ? DROP.all - dropT : DROP.all, y = y0 - lift(n); if (n < DROP.all) shade(n, x, y0, w, h); if (n < DROP.fall) return; c.drawImage(art[(five && i < 4 ? 'mini' : 'ema') + i], x, y + (held === i && q.game ? 2 : 0)); if (n >= DROP.hit && n < DROP.all) dust(n - DROP.hit, x, y0, w, h); if (!q.game || !stamps[q.game]) return;
     const late = fresh === q.game ? downT : 0; if (late > 6) return; mid(five ? 'stamp2' : 'stamp', x + (five && i < 4 ? 20 : w - (five ? 17 : 24)), y + (five && i < 4 ? 36 : h - (five ? 17 : 44)), 1 + late * .35);   // 上から落ちてくる
-  });
+  }); if (sayT) drawSay();
 }
 function fit() { const r = $('wall').getBoundingClientRect(), k = Math.min(r.width / W, r.height / H); if (!k) return; $('board').style.width = W * k + 'px'; $('board').style.height = H * k + 'px'; for (const n of ['sure', 'omoide']) $(n).style.setProperty('--z', k); }
 let last = 0, rest = 0;
-function tick() { frame++; shake *= .8; if (opT && !busy) opTick(); if (downT > 0 && !busy && --downT === 0) { play('fx_slam', .9); shake = 4; fresh = ''; }
+function tick() { frame++; shake *= .8; if (opT && !busy) opTick(); if (downT > 0 && !busy && --downT === 0) { play('fx_slam', .9); shake = 4; promise(fresh); fresh = ''; } if (open && !busy) tickSay();
   if (open && !five && !busy && !fresh && $('sure').hidden && $('omoide').hidden && ready() && ++waitT > 45) { waitT = 0; if (first(IKARI)) curtain(() => begin(IK)); else { fall(); label(); } } else if (dropT > 0) { const n = DROP.all - --dropT; if (n === DROP.hit) { play('fx_slam', 1, .7); play('fx_thud', 1, .7); shake = 12; } else if (n === DROP.hop) { play('fx_thud', .5, .9); shake = 3; } } }   // 最後のハンコの少し後に、若手が怒る芝居。その後、初喧嘩の札が落ちてくる
 function loop(t) { padUp(); if (lying() !== side) turn(); if (side && Math.floor(t / 50) !== sideN) { sideN = Math.floor(t / 50); refuse(t); } if (still) { last = t; rest = 0; requestAnimationFrame(loop); return; } rest = Math.min(80, rest + t - last); last = t; if (room) { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; if (hold) tickGo(); tickAsk(); } if (hold) drawGo(); if (room.ask.t) drawAsk(); watch(); } else { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; tick(); } tickSong(); draw(); } requestAnimationFrame(loop); }
 addEventListener('resize', fit); new ResizeObserver(fit).observe($('wall')); fit(); label(); document.addEventListener('touchmove', e => { if (!e.composedPath().some(n => n.id === 'waza' || n.id === 'menu' && n !== $('menu'))) e.preventDefault(); }, { passive: false });   // 初喧嘩の技表とボタンの設定だけは、指で送れる
 addEventListener('keydown', e => { if (!open && !still && !soto && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); gate.click(); } });
-window.__menu = { get open() { return open; }, get room() { return room; }, get ac() { return ac; }, get busy() { return busy; }, get mute() { return mute; }, get stamps() { return stamps; }, get downT() { return downT; }, get frame() { return frame; }, get out() { return out; }, get side() { return side; }, get still() { return still; }, get ask() { return room && room.ask.t > ARM ? (room.ask.win ? ['back'] : ['retry', 'back']) : null; }, get hold() { return hold || (room && room.fresh() ? 1 : 0); }, get five() { return five; }, get dropT() { return dropT; }, get opT() { return opT; }, set opT(v) { opT = v; }, OP, IK, get act() { return act; }, set act(v) { act = v; }, draw, song, bank, buttons, leave, choose, KEPT, MOVIES, get rerun() { return rerun; }, get soto() { return soto; } };
+window.__menu = { get open() { return open; }, get room() { return room; }, get ac() { return ac; }, get busy() { return busy; }, get mute() { return mute; }, get stamps() { return stamps; }, get downT() { return downT; }, get frame() { return frame; }, get out() { return out; }, get side() { return side; }, get still() { return still; }, get ask() { return room && room.ask.t > ARM ? (room.ask.win ? ['back'] : ['retry', 'back']) : null; }, get hold() { return hold || (room && room.fresh() ? 1 : 0); }, get five() { return five; }, get dropT() { return dropT; }, get opT() { return opT; }, set opT(v) { opT = v; }, OP, IK, get act() { return act; }, set act(v) { act = v; }, draw, song, bank, buttons, leave, choose, KEPT, MOVIES, get rerun() { return rerun; }, get soto() { return soto; }, SAY, get sayW() { return sayW; }, get sayT() { return sayT; }, set sayT(v) { sayT = v; } };
 flat.addEventListener('change', turn); addEventListener('resize', turn); Promise.all(load).then(() => { turn(); last = performance.now(); draw(); wait(''); requestAnimationFrame(t => { last = t; loop(t); }); heavy(); });
 }
