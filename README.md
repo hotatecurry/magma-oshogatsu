@@ -4,6 +4,8 @@
 
 **▶ https://hotatecurry.github.io/magma-oshogatsu/**
 
+説明書：https://hotatecurry.github.io/magma-oshogatsu/setsumei.html
+
 登場人物はすべて架空で、特定の作品・会社とは関係ありません。
 
 琴と三味線の音：FluidR3 GM (CC BY 3.0 https://creativecommons.org/licenses/by/3.0/)
