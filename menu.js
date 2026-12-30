@@ -75,12 +75,12 @@ addEventListener('keydown', e => {
 
 // ---- 部屋。ゲームに渡す window や document は、その部屋だけの物。出る時に閉じれば、曲も声も入力も残らない
 // 「最初から」のボタンは出さない(本人の決定。誤タップを防ぐため)。元のゲームには残っていて、「再挑戦」がこれを代わりに押す
-function enter(name) {
+function enter(name, show = '') {
   const G = window.GAMES[name], host = document.createElement('div'), root = host.attachShadow({ mode: 'open' }), ears = [], eyes = [], bus = ac && ac.createGain(); let alive = true; host.className = 'room'; if (bus) bus.connect(out);
-  root.innerHTML = `<style>${G.css}\n#b-again { display: none !important; } #bar:not(.debug) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } #bar:not(.debug) button { grid-column: auto; } #bar.debug #b-menu { grid-column: 1 / -1; }</style>${G.html}`; const back = document.createElement('button'); back.type = 'button'; back.id = 'b-menu'; back.textContent = 'メニューへ'; back.onclick = leave; root.getElementById('bar').prepend(back); document.body.insertBefore(host, $('veil'));
+  root.innerHTML = `<style>${G.css}\n#b-again${show ? ', #b-help, #b-waza, #b-keys' : ''} { display: none !important; } #bar:not(.debug) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } #bar:not(.debug) button { grid-column: auto; } #bar.debug #b-menu { grid-column: 1 / -1; }</style>${G.html}`; const back = document.createElement('button'); back.type = 'button'; back.id = 'b-menu'; back.textContent = 'メニューへ'; back.onclick = leave; root.getElementById('bar').prepend(back); document.body.insertBefore(host, $('veil'));
   const listen = t => (k, f, o) => { const g = e => { if (alive && !still && !((hold || over()) && k === 'keydown')) f(e); }; t.addEventListener(k, g, o); ears.push([t, k, g, o]); };
   const shim = ac && new Proxy(ac, { get: (t, k) => { if (k === 'destination') return bus; if (k === 'state' && hold) return 'suspended'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
-  const win = { AudioContext: function () { if (!shim) throw Error('音が使えない'); return shim; }, __menuHome: leave }, doc = { getElementById: id => root.getElementById(id), querySelectorAll: s => root.querySelectorAll(s), get activeElement() { return root.activeElement; }, createElement: t => document.createElement(t), addEventListener: listen(document), body: G.own ? host : document.body, get hidden() { return document.hidden; } };
+  const win = { AudioContext: function () { if (!shim) throw Error('音が使えない'); return shim; }, __menuHome: leave, __menuShow: show }, doc = { getElementById: id => root.getElementById(id), querySelectorAll: s => root.querySelectorAll(s), get activeElement() { return root.activeElement; }, createElement: t => document.createElement(t), addEventListener: listen(document), body: G.own ? host : document.body, get hidden() { return document.hidden; } };
   class Eye extends ResizeObserver { constructor(f) { super((...a) => { if (alive) f(...a); }); eyes.push(this); } }
   root.addEventListener('pointerdown', e => { if (!hold && !over() || e.target.closest('button, select')) return; e.stopImmediatePropagation(); room.ask.rest = 0; }, true);   // 「開始！」の間と、終わった後は、画面を押しても数えない。離した方は必ず渡す
   const go = document.createElement('canvas'); go.width = W * 3; go.height = H * 3; go.style.cssText = 'position:fixed;display:none'; root.append(go); if (ac && !bank.ki) grab('hane').then(o => unpack(o, /^(don|ki)$/)).catch(() => {}); hold = 0; let at = 0, skew = 0;
@@ -97,13 +97,15 @@ function enter(name) {
 /** 幕を下ろし、暗い間に f をして、上げる。その間の指は受けない */
 function curtain(f) { if (busy) return; busy = true; cutSong(); $('veil').classList.add('on'); setTimeout(() => { try { f(); } finally { setTimeout(() => { $('veil').classList.remove('on'); busy = false; }, 120); } }, 200); }
 // ゲーム本体(games.js)は重いので、題名を出してから裏で読む。読み終わる前に絵馬を押されたら、待たせてから入る
-let ready2 = false, loading = false, want = -1; const wait = s => { $('boot').textContent = s; $('boot').hidden = !s; };
+let ready2 = false, loading = false, want = null; const wait = s => { $('boot').textContent = s; $('boot').hidden = !s; };
 function heavy() {
   if (ready2 || loading) return; loading = true;
-  window.bring('games.js').then(() => { tune(); ready2 = true; loading = false; const i = want; want = -1; if (i >= 0) { wait(''); busy = false; choose(i); } ['mochi', 'hane', 'matsu', 'tako', 'vs'].reduce((p, n) => p.then(() => grab(n)).catch(() => {}), Promise.resolve()); },
-    () => { loading = false; if (want < 0) return; want = -1; busy = false; wait('うまく よみこめなかった\nタップで もどる'); $('boot').onclick = () => { $('boot').onclick = null; wait(''); }; });
+  window.bring('games.js').then(() => { tune(); ready2 = true; loading = false; const f = want; want = null; if (f) { wait(''); busy = false; f(); } ['mochi', 'hane', 'matsu', 'tako', 'vs'].reduce((p, n) => p.then(() => grab(n)).catch(() => {}), Promise.resolve()); },
+    () => { loading = false; if (!want) return; want = null; busy = false; wait('うまく よみこめなかった\nタップで もどる'); $('boot').onclick = () => { $('boot').onclick = null; wait(''); }; });
 }
-function choose(i) { const q = LIST[i]; if (!open || room || busy || i > 3 && (!five || dropT)) return; if (!q.game) { play('fx_thud', .5, 1.4); return; } if (!ready2) { want = i; busy = true; wait('よみこみ中…'); heavy(); return; } play('fx_slap', .8, 1.1); curtain(() => { $('menu').hidden = true; fresh = ''; downT = 0; enter(q.game); }); }
+/** ゲーム本体が要ることをする。まだ読めていなければ、待たせてから */
+function need(f) { want = f; busy = true; wait('よみこみ中…'); heavy(); }
+function choose(i) { const q = LIST[i]; if (!open || room || busy || i > 3 && (!five || dropT)) return; if (!q.game) { play('fx_thud', .5, 1.4); return; } if (!ready2) return need(() => choose(i)); play('fx_slap', .8, 1.1); curtain(() => { $('menu').hidden = true; fresh = ''; downT = 0; enter(q.game); }); }
 function leave() { if (!room || busy) return; curtain(() => { room.end(); room = null; hold = 0; pile.length = 0; $('menu').hidden = false; downT = fresh ? PRESS : 0; fit(); label(); }); }
 /** 初めて勝ったら覚えておき、メニューに戻った時にハンコを押す。もう済んでいれば何もしない */
 function watch() { const q = LIST.find(e => e.game === room.name); if (!stamps[room.name] && q.won(room.win)) { fresh = room.name; stamps[room.name] = 1; try { localStorage.setItem(KEY, JSON.stringify(stamps)); } catch {} } }
@@ -142,14 +144,15 @@ const gate = document.createElement('button'); gate.type = 'button'; gate.style.
   if (open || busy || still) return; wake(); if (opT) return opSkip(); grab('mochi').then(o => { if (ac && !bank.done) unpack(o); }).catch(() => {});
   if (first(SEEN)) curtain(() => begin(OP)); else enterMenu();
 };
+let rerun = false;   // 「思い出」から見返している芝居
 /** 芝居を始める。その間はメニューを閉じておき、画面を覆うボタンで押したことを受ける */
-function begin(a) { act = a; opT = opAt = 1; open = false; label(); gate.setAttribute('aria-label', 'つぎへ'); if (!gate.isConnected) $('board').append(gate); }
-function enterMenu() { const drop = opT && act === IK; opT = 0; open = true; gate.remove(); if (drop) fall(); label(); }
+function begin(a, again = false) { act = a; rerun = again; opT = opAt = 1; open = false; label(); gate.setAttribute('aria-label', 'つぎへ'); if (!gate.isConnected) $('board').append(gate); }
+function enterMenu() { const drop = opT && act === IK && !rerun; opT = 0; rerun = false; open = true; gate.remove(); if (drop) fall(); label(); }
 /** 初喧嘩の札を落とし始める */
 function fall() { five = true; waitT = 0; dropT = DROP.all; play('fx_slap', .7, .8); place(); } $('board').append(gate);
-function label() { buttons.forEach((b, i) => { const q = LIST[i]; b.hidden = !open || i > 3 && !five; b.setAttribute('aria-label', q.game ? q.name + (stamps[q.game] ? '(済)' : '') : 'じゅんび中'); }); $('mute').textContent = mute ? '音を出す' : '音を消す'; $('trial').hidden = !TRIAL || !open; $('wipe').hidden = !open; $('trial').textContent = ready() ? '試し：まっさら' : '試し：4本済み'; }
+function label() { buttons.forEach((b, i) => { const q = LIST[i]; b.hidden = !open || i > 3 && !five; b.setAttribute('aria-label', q.game ? q.name + (stamps[q.game] ? '(済)' : '') : 'じゅんび中'); }); $('mute').textContent = mute ? '音を出す' : '音を消す'; $('trial').hidden = !TRIAL || !open; $('wipe').hidden = !open; $('album').hidden = !open || !MOVIES.some(m => m.seen()); $('trial').textContent = ready() ? '試し：まっさら' : '試し：4本済み'; }
 // ---- 記録を消す。遊ぶ人のブラウザが覚えている物は、これで全部。ゲームが新しく覚える物を足したら、ここにも足す(同じ置き場所を使うほかのページの物は消さない)
-const KEPT = [KEY, SEEN, IKARI, 'mochi-seen', 'hane-seen', 'matsu-seen', 'tako-seen', 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-keys']; let sureAt = 0;   // ハンコ・オープニングと怒る芝居を見た印・説明を見た印・使える相手・ボタンの割り当て
+const KEPT = [KEY, SEEN, IKARI, 'mochi-seen', 'hane-seen', 'matsu-seen', 'tako-seen', 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-keys', 'magma-taiketsu-seen']; let sureAt = 0;   // ハンコ・オープニングと怒る芝居を見た印・説明を見た印・使える相手・ボタンの割り当て
 function forget(keys) { stamps = {}; five = false; waitT = dropT = downT = 0; fresh = ''; for (const k of keys) try { localStorage.removeItem(k); } catch {} }
 /** 念押しを出す・しまう。出ている間は、後ろのメニューを押せない */
 function sure(on) { $('sure').hidden = !on; $('menu').inert = on; sureAt = performance.now(); (on ? $('keep') : $('wipe')).focus(); }
@@ -158,8 +161,17 @@ $('wipe').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || b
 $('keep').onclick = () => { if (still) return; play('fx_slap', .7, 1.1); sure(false); };
 $('gone').onclick = () => { if (still || $('sure').hidden || performance.now() - sureAt < 400) return; forget(KEPT); place(); label(); play('fx_slam', .8, .8); sure(false); };   // 出てすぐの0.4秒は、連打のはずみとみて受けない
 addEventListener('keydown', e => { if ($('sure').hidden || still) return; if (e.key === 'Escape') { e.preventDefault(); $('keep').click(); } else if (e.key === 'ArrowLeft') $('keep').focus(); else if (e.key === 'ArrowRight') $('gone').focus(); });
+// ---- 思い出(2026-12-31、本人の案)。1回きりのオープニングやエンディングを、見た物だけ、ここから見返せる。まだ見ていない物は、あることも見せない
+const kept = k => { try { return localStorage.getItem(k); } catch { return null; } }, film = s => () => { if (!ready2) return need(film(s)); curtain(() => { $('menu').hidden = true; fresh = ''; downT = 0; enter('vs', s); }); };
+const MOVIES = [{ k: 'op', seen: () => !first(SEEN), run: () => curtain(() => begin(OP, true)) }, { k: 'ik', seen: () => !first(IKARI), run: () => curtain(() => begin(IK, true)) }, { k: 'end', seen: () => kept('magma-taiketsu-magma') === '2', run: film('end') }, { k: 'tono', seen: () => kept('magma-taiketsu-sakura') === '1', run: film('tono') }];   // 初喧嘩の 1・2 の意味は、osho5-proto の keep と unlock
+for (const m of MOVIES) { const b = m.b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', { op: 'オープニング', ik: '若手、怒る', end: 'エンディング', tono: 'おまけ' }[m.k]); b.style.backgroundImage = `url(${window.ART['om_' + m.k]})`; b.onclick = () => { if (still || busy || $('omoide').hidden) return; play('fx_slap', .8, 1.1); album(false); m.run(); }; $('om-back').before(b); }
+$('om-head').src = window.ART.om; art.om.decode().catch(() => {}).then(() => $('om-head').style.setProperty('--w', art.om.width + 'px')); $('om-back').style.backgroundImage = `url(${window.ART.b_back})`;
+function album(on) { for (const m of MOVIES) m.b.hidden = !m.seen(); $('omoide').hidden = !on; $('menu').inert = on; (on ? MOVIES.find(m => m.seen()).b : $('album')).focus(); }
+$('album').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || busy || still || !$('omoide').hidden || !MOVIES.some(m => m.seen())) return; play('fx_slap', .7, .9); album(true); };
+$('om-back').onclick = () => { if (still) return; play('fx_slap', .7, 1.1); album(false); };
+addEventListener('keydown', e => { if ($('omoide').hidden || still) return; if (e.key === 'Escape') { e.preventDefault(); $('om-back').click(); return; } const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!d) return; e.preventDefault(); const L = [...$('omoide').querySelectorAll('button:not([hidden])')], i = L.indexOf(document.activeElement); L[Math.max(0, Math.min(L.length - 1, i + d))].focus(); });
 /** 試し用。4本とも済んだ所にする。もう済んでいれば、初喧嘩の記録も含めて、初めて遊ぶ所に戻す */
-$('trial').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || busy) return; if (ready()) forget([SEEN, IKARI, 'magma-taiketsu-magma', 'magma-taiketsu-sakura']); else for (const q of LIST.slice(0, 4)) stamps[q.game] = 1; try { localStorage.setItem(KEY, JSON.stringify(stamps)); } catch {} place(); label(); };
+$('trial').onclick = e => { if (e.detail) e.target.blur(); if (!open || room || busy) return; if (ready()) forget([SEEN, IKARI, 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-seen']); else for (const q of LIST.slice(0, 4)) stamps[q.game] = 1; try { localStorage.setItem(KEY, JSON.stringify(stamps)); } catch {} place(); label(); };
 $('mute').onclick = e => { mute = !mute; label(); if (e.detail) e.target.blur(); };
 let held = -1; buttons.forEach((b, i) => { b.addEventListener('pointerdown', () => { held = i; }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(k, () => { held = -1; }); });
 /** 初喧嘩の札の、地面からの高さ。加速して落ち、着いてから1度だけ跳ねる */
@@ -202,13 +214,13 @@ function draw() {
     const late = fresh === q.game ? downT : 0; if (late > 6) return; mid(five ? 'stamp2' : 'stamp', x + (five && i < 4 ? 20 : w - (five ? 17 : 24)), y + (five && i < 4 ? 36 : h - (five ? 17 : 44)), 1 + late * .35);   // 上から落ちてくる
   });
 }
-function fit() { const r = $('wall').getBoundingClientRect(), k = Math.min(r.width / W, r.height / H); if (!k) return; $('board').style.width = W * k + 'px'; $('board').style.height = H * k + 'px'; $('sure').style.setProperty('--z', k); }
+function fit() { const r = $('wall').getBoundingClientRect(), k = Math.min(r.width / W, r.height / H); if (!k) return; $('board').style.width = W * k + 'px'; $('board').style.height = H * k + 'px'; for (const n of ['sure', 'omoide']) $(n).style.setProperty('--z', k); }
 let last = 0, rest = 0;
 function tick() { frame++; shake *= .8; if (opT && !busy) opTick(); if (downT > 0 && !busy && --downT === 0) { play('fx_slam', .9); shake = 4; fresh = ''; }
-  if (open && !five && !busy && !fresh && $('sure').hidden && ready() && ++waitT > 45) { waitT = 0; if (first(IKARI)) curtain(() => begin(IK)); else { fall(); label(); } } else if (dropT > 0) { const n = DROP.all - --dropT; if (n === DROP.hit) { play('fx_slam', 1, .7); play('fx_thud', 1, .7); shake = 12; } else if (n === DROP.hop) { play('fx_thud', .5, .9); shake = 3; } } }   // 最後のハンコの少し後に、若手が怒る芝居。その後、初喧嘩の札が落ちてくる
+  if (open && !five && !busy && !fresh && $('sure').hidden && $('omoide').hidden && ready() && ++waitT > 45) { waitT = 0; if (first(IKARI)) curtain(() => begin(IK)); else { fall(); label(); } } else if (dropT > 0) { const n = DROP.all - --dropT; if (n === DROP.hit) { play('fx_slam', 1, .7); play('fx_thud', 1, .7); shake = 12; } else if (n === DROP.hop) { play('fx_thud', .5, .9); shake = 3; } } }   // 最後のハンコの少し後に、若手が怒る芝居。その後、初喧嘩の札が落ちてくる
 function loop(t) { padUp(); if (lying() !== side) turn(); if (side && Math.floor(t / 50) !== sideN) { sideN = Math.floor(t / 50); refuse(t); } if (still) { last = t; rest = 0; requestAnimationFrame(loop); return; } rest = Math.min(80, rest + t - last); last = t; if (room) { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; if (hold) tickGo(); tickAsk(); } if (hold) drawGo(); if (room.ask.t) drawAsk(); watch(); } else { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; tick(); } tickSong(); draw(); } requestAnimationFrame(loop); }
 addEventListener('resize', fit); new ResizeObserver(fit).observe($('wall')); fit(); label(); document.addEventListener('touchmove', e => { if (!e.composedPath().some(n => n.id === 'waza' || n.id === 'menu' && n !== $('menu'))) e.preventDefault(); }, { passive: false });   // 初喧嘩の技表とボタンの設定だけは、指で送れる
 addEventListener('keydown', e => { if (!open && !still && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); gate.click(); } });
-window.__menu = { get open() { return open; }, get room() { return room; }, get ac() { return ac; }, get busy() { return busy; }, get mute() { return mute; }, get stamps() { return stamps; }, get downT() { return downT; }, get frame() { return frame; }, get out() { return out; }, get side() { return side; }, get still() { return still; }, get ask() { return room && room.ask.t > ARM ? (room.ask.win ? ['back'] : ['retry', 'back']) : null; }, get hold() { return hold || (room && room.fresh() ? 1 : 0); }, get five() { return five; }, get dropT() { return dropT; }, get opT() { return opT; }, set opT(v) { opT = v; }, OP, IK, get act() { return act; }, set act(v) { act = v; }, draw, song, bank, buttons, leave, choose, KEPT };
+window.__menu = { get open() { return open; }, get room() { return room; }, get ac() { return ac; }, get busy() { return busy; }, get mute() { return mute; }, get stamps() { return stamps; }, get downT() { return downT; }, get frame() { return frame; }, get out() { return out; }, get side() { return side; }, get still() { return still; }, get ask() { return room && room.ask.t > ARM ? (room.ask.win ? ['back'] : ['retry', 'back']) : null; }, get hold() { return hold || (room && room.fresh() ? 1 : 0); }, get five() { return five; }, get dropT() { return dropT; }, get opT() { return opT; }, set opT(v) { opT = v; }, OP, IK, get act() { return act; }, set act(v) { act = v; }, draw, song, bank, buttons, leave, choose, KEPT, MOVIES, get rerun() { return rerun; } };
 flat.addEventListener('change', turn); addEventListener('resize', turn); Promise.all(load).then(() => { turn(); last = performance.now(); draw(); wait(''); requestAnimationFrame(t => { last = t; loop(t); }); heavy(); });
 }

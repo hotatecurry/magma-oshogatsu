@@ -30,7 +30,9 @@ button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; 
 #foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; min-height: 52px; }
 #foot button { height: 40px; padding: 0 14px; background: #3a4668; border-radius: 4px; white-space: nowrap; }
 #trial { background: #801810 !important; }
-#wipe { margin-left: auto; }
+#album { margin-left: auto; }
+#foot button { padding: 0 10px; }
+#foot:has(#trial:not([hidden])) small { display: none; }   /* 試し用のボタンがある間は、場所が足りない */
 #foot small { font-size: 10px; font-weight: 400; color: #b8c0d8; }
 #sure { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(16, 10, 28, .7); }
 #sure[hidden] { display: none; }
@@ -41,6 +43,14 @@ button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; 
 #keep { left: calc(8px * var(--z, 1)); }
 #gone { right: calc(8px * var(--z, 1)); }
 .room { position: absolute !important; }
+#omoide { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(16, 10, 28, .7); }
+#omoide[hidden], #omoide button[hidden] { display: none; }
+#omoide div { display: grid; justify-items: center; gap: calc(7px * var(--z, 1)); padding: calc(14px * var(--z, 1)) calc(20px * var(--z, 1)); background: #fffaf0; border: calc(2px * var(--z, 1)) solid #241014; border-radius: calc(7px * var(--z, 1)); box-shadow: inset 0 0 0 calc(3px * var(--z, 1)) #fffaf0, inset 0 0 0 calc(4px * var(--z, 1)) #d8b888; }
+#omoide img { width: calc(var(--w) * var(--z, 1)); image-rendering: pixelated; margin-bottom: calc(3px * var(--z, 1)); }
+#omoide button { width: calc(176px * var(--z, 1)); height: calc(32px * var(--z, 1)); background: none 0 0 / 100% 100%; image-rendering: pixelated; border-radius: 6px; }
+#omoide button:active { transform: translateY(2px); }
+#omoide button:focus-visible { outline: 3px solid #f0b429; outline-offset: 1px; }
+#omoide #om-back { width: calc(100px * var(--z, 1)); margin-top: calc(5px * var(--z, 1)); }
 #veil { position: absolute; inset: 0; background: #140c1c; opacity: 0; pointer-events: none; transition: opacity .18s linear; }
 #side { position: absolute; inset: 0; overflow: hidden; background: #a87c4c; }
 #side.wait { background: none; }
@@ -55,9 +65,10 @@ button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; 
 <body>
 <main id="menu">
   <div id="wall"><div id="board"><canvas id="pic" width="720" height="1080" role="img" aria-label="マグマ☆シゲルのお正月"></canvas></div></div>
-  <div id="foot"><small>琴と三味線の音：FluidR3 GM (CC BY 3.0)</small><button id="trial" type="button" hidden></button><button id="wipe" type="button" hidden>記録を消す</button><button id="mute" type="button">音を消す</button></div>
+  <div id="foot"><small>琴と三味線の音：FluidR3 GM (CC BY 3.0)</small><button id="trial" type="button" hidden></button><button id="album" type="button" hidden>思い出</button><button id="wipe" type="button" hidden>記録を消す</button><button id="mute" type="button">音を消す</button></div>
 </main>
 <div id="sure" role="alertdialog" aria-modal="true" aria-label="遊んだ記録を全部消します。元には戻せません。本当にいいですか？" hidden><div><button id="keep" type="button" aria-label="やめる"></button><button id="gone" type="button" aria-label="消す"></button></div></div>
+<div id="omoide" role="dialog" aria-modal="true" aria-label="思い出" hidden><div><img id="om-head" alt="思い出"><button id="om-back" type="button" aria-label="戻る"></button></div></div>
 <div id="veil"></div>
 <div id="side" hidden><canvas id="yoko" role="img" aria-label="悪ぃ、縦画面専用なんだ。"></canvas></div>
 <div id="boot">よみこみ中…</div>
