@@ -239,7 +239,7 @@ function anger() {
 }
 function opening() {
   const t = opT, m = 74, u = Math.min(1, Math.max(0, (t - OP.run) / (OP.stop - OP.run))), x = Math.round(280 - 116 * u), turned = t >= OP.turn;
-  c.drawImage(art.op_bg, 0, 0); ippuku(m, turned ? 1000 + t : (t + 72) % 300, turned);   // 若手に背を向けて吸っている
+  c.drawImage(art.bg, 0, 0); ippuku(m, turned ? 1000 + t : (t + 72) % 300, turned);   // 若手に背を向けて吸っている。背景は題名と同じ昼。4本遊んだ後の anger() と初喧嘩は夕方
   if (t >= OP.run) { const k = t < OP.stop ? Math.floor((t - OP.run) / 4) % 6 : t < OP.ask ? 6 : t < OP.hush ? 7 : 8, dy = k === 6 && (t >> 3) % 2 ? 1 : 0; wakate(k, x, dy); }
   if (t >= OP.ask && t < OP.hush - 10) c.drawImage(art.op_1, 236 - art.op_1.width, 216 - art.op_1.height); if (t >= OP.say && t < OP.stun) c.drawImage(art.op_2, 8, 206 - art.op_2.height); if (t >= OP.dots) c.drawImage(art.op_3, x - 22, 218 - art.op_3.height);
 }
