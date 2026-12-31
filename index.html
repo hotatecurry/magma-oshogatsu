@@ -30,8 +30,8 @@ button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; 
 #foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 8px; min-height: 52px; }
 #foot button { height: 40px; padding: 0 14px; background: #3a4668; border-radius: 4px; white-space: nowrap; }
 #trial { background: #801810 !important; }
-#trial { margin-right: auto; }
 #foot button { padding: 0 10px; font-family: Kanban, "Hiragino Sans", "Yu Gothic UI", sans-serif; font-weight: 400; font-size: clamp(11.5px, 3.7vw, 16px); }
+#foot.full button { flex: 1 1 0; }   /* メニューでは、ゲームの中と同じに、横幅いっぱいに同じ幅で並べる。題名の画面とオープニングは、音のボタンだけを右に置く */
 @media (max-width: 350px) { #foot { gap: 5px; } #foot button { padding: 0 7px; } }
 /* 音の出典。載せるのが条件の音なので消さない。出すのは題名の画面だけ(menu.js の label) */
 #foot small { margin-right: auto; font-size: 10px; font-weight: 400; color: #b8c0d8; }
@@ -79,7 +79,7 @@ window.bring = (src, left = 5, wait = 300) => new Promise((ok, no) => { const s 
 { // 絵の準備(decode)が、失敗したり返事をしなかったりしても、絵が読めていれば先へ進む
   const old = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = function () { return new Promise(ok => { const seen = () => { if (this.complete) ok(); else for (const k of ['load', 'error']) this.addEventListener(k, ok, { once: true }); }; try { old.call(this).then(ok, seen); } catch { seen(); } setTimeout(seen, 1200); }); };
   const lost = () => { const b = document.getElementById('boot'); b.hidden = false; b.textContent = 'うまく よみこめなかった\nタップで もう1回'; b.onclick = () => location.reload(); };
-  window.bring('art.js?v=24980852').then(() => window.bring('menu.js?v=38d5ccfe')).catch(lost);
+  window.bring('art.js?v=24980852').then(() => window.bring('menu.js?v=6522a4e4')).catch(lost);
 }
 </script>
 </body>

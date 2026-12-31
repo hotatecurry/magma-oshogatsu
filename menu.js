@@ -179,7 +179,7 @@ if (soto) {
 }
 /** 案内の画面。題名の下で、マグマが一服しながら言う */
 function outside() { mid('head1', 120, 16); mid('head2', 120, 48); c.save(); c.translate(0, 240 - FOOT); ippuku(100, frame % 300, true); c.restore(); c.drawImage(art.soto, Math.round(120 - art.soto.width / 2), 136 - art.soto.height); }
-function label() { buttons.forEach((b, i) => { const q = LIST[i]; b.hidden = !open || i > 3 && !five; b.setAttribute('aria-label', q.game ? q.name + (stamps[q.game] ? '(済)' : '') : 'じゅんび中'); }); $('credit').hidden = open || opT > 0; $('mute').textContent = mute ? '音を出す' : '音を消す'; $('trial').hidden = !TRIAL || !open; $('wipe').hidden = !open; $('album').hidden = !open || !MOVIES.some(m => m.seen()); $('trial').textContent = ready() ? '試し：まっさら' : '試し：4本済み'; }
+function label() { buttons.forEach((b, i) => { const q = LIST[i]; b.hidden = !open || i > 3 && !five; b.setAttribute('aria-label', q.game ? q.name + (stamps[q.game] ? '(済)' : '') : 'じゅんび中'); }); $('credit').hidden = open || opT > 0; $('foot').classList.toggle('full', open); $('mute').textContent = mute ? '音を出す' : '音を消す'; $('trial').hidden = !TRIAL || !open; $('wipe').hidden = !open; $('album').hidden = !open || !MOVIES.some(m => m.seen()); $('trial').textContent = ready() ? '試し：まっさら' : '試し：4本済み'; }
 // ---- 記録を消す。遊ぶ人のブラウザが覚えている物は、これで全部。ゲームが新しく覚える物を足したら、ここにも足す(同じ置き場所を使うほかのページの物は消さない)
 const KEPT = [KEY, SEEN, IKARI, 'mochi-seen', 'hane-seen', 'matsu-seen', 'tako-seen', 'magma-taiketsu-magma', 'magma-taiketsu-sakura', 'magma-taiketsu-keys', 'magma-taiketsu-seen', SOTO, KIROKU]; let sureAt = 0;   // ハンコ・オープニングと怒る芝居を見た印・説明を見た印・使える相手・ボタンの割り当て
 function forget(keys) { mum(); stamps = {}; five = false; waitT = dropT = downT = 0; fresh = ''; for (const k of keys) try { localStorage.removeItem(k); } catch {} }
