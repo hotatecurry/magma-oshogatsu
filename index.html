@@ -35,14 +35,16 @@ button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; 
 @media (max-width: 350px) { #foot { gap: 5px; } #foot button { padding: 0 7px; } }
 /* 音の出典。載せるのが条件の音なので消さない。出すのは題名の画面だけ(menu.js の label) */
 #foot small { margin-right: auto; font-size: 10px; font-weight: 400; color: #b8c0d8; }
-#sure { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(16, 10, 28, .7); }
-#sure[hidden] { display: none; }
-#sure div { position: relative; width: calc(220px * var(--z, 1)); height: calc(134px * var(--z, 1)); image-rendering: pixelated; background-size: 100% 100%; }
-#sure button { position: absolute; top: calc(88px * var(--z, 1)); width: calc(100px * var(--z, 1)); height: calc(32px * var(--z, 1)); background: none 0 0 / 100% 100%; image-rendering: pixelated; border-radius: 6px; }
-#sure button:active { transform: translateY(2px); }
-#sure button:focus-visible { outline: 3px solid #f0b429; outline-offset: 1px; }
-#keep { left: calc(8px * var(--z, 1)); }
-#gone { right: calc(8px * var(--z, 1)); }
+#sure, #quit { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(16, 10, 28, .7); }
+#sure[hidden], #quit[hidden] { display: none; }
+#sure div, #quit div { position: relative; width: calc(220px * var(--z, 1)); height: calc(134px * var(--z, 1)); image-rendering: pixelated; background-size: 100% 100%; }
+#sure button, #quit button { position: absolute; top: calc(88px * var(--z, 1)); width: calc(100px * var(--z, 1)); height: calc(32px * var(--z, 1)); background: none 0 0 / 100% 100%; image-rendering: pixelated; border-radius: 6px; }
+#sure button:active, #quit button:active { transform: translateY(2px); }
+#sure button:focus-visible, #quit button:focus-visible { outline: 3px solid #f0b429; outline-offset: 1px; }
+#quit div { height: calc(118px * var(--z, 1)); }
+#quit button { top: calc(72px * var(--z, 1)); }
+#keep, #cont { left: calc(8px * var(--z, 1)); }
+#gone, #bye { right: calc(8px * var(--z, 1)); }
 .room { position: absolute !important; }
 #omoide { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(16, 10, 28, .7); }
 #omoide[hidden], #omoide button[hidden] { display: none; }
@@ -70,6 +72,7 @@ button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; 
 </main>
 <div id="sure" role="alertdialog" aria-modal="true" aria-label="遊んだ記録を全部消します。元には戻せません。本当にいいですか？" hidden><div><button id="keep" type="button" aria-label="やめる"></button><button id="gone" type="button" aria-label="消す"></button></div></div>
 <div id="omoide" role="dialog" aria-modal="true" aria-label="思い出" hidden><div><img id="om-head" alt="思い出"><button id="om-back" type="button" aria-label="戻る"></button></div></div>
+<div id="quit" role="alertdialog" aria-modal="true" aria-label="まだ途中です。本当に戻りますか？" hidden><div><button id="cont" type="button" aria-label="続ける"></button><button id="bye" type="button" aria-label="戻る"></button></div></div>
 <div id="veil"></div>
 <div id="side" hidden><canvas id="yoko" role="img" aria-label="悪ぃ、縦画面専用なんだ。"></canvas></div>
 <div id="boot">よみこみ中…</div>
@@ -79,7 +82,7 @@ window.bring = (src, left = 5, wait = 300) => new Promise((ok, no) => { const s 
 { // 絵の準備(decode)が、失敗したり返事をしなかったりしても、絵が読めていれば先へ進む
   const old = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = function () { return new Promise(ok => { const seen = () => { if (this.complete) ok(); else for (const k of ['load', 'error']) this.addEventListener(k, ok, { once: true }); }; try { old.call(this).then(ok, seen); } catch { seen(); } setTimeout(seen, 1200); }); };
   const lost = () => { const b = document.getElementById('boot'); b.hidden = false; b.textContent = 'うまく よみこめなかった\nタップで もう1回'; b.onclick = () => location.reload(); };
-  window.bring('art.js?v=24980852').then(() => window.bring('menu.js?v=61d30e8c')).catch(lost);
+  window.bring('art.js?v=31d8738b').then(() => window.bring('menu.js?v=5eab286d')).catch(lost);
 }
 </script>
 </body>
