@@ -82,7 +82,7 @@ window.bring = (src, left = 5, wait = 300) => new Promise((ok, no) => { const s 
 { // 絵の準備(decode)が、失敗したり返事をしなかったりしても、絵が読めていれば先へ進む
   const old = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = function () { return new Promise(ok => { const seen = () => { if (this.complete) ok(); else for (const k of ['load', 'error']) this.addEventListener(k, ok, { once: true }); }; try { old.call(this).then(ok, seen); } catch { seen(); } setTimeout(seen, 1200); }); };
   const lost = () => { const b = document.getElementById('boot'); b.hidden = false; b.textContent = 'うまく よみこめなかった\nタップで もう1回'; b.onclick = () => location.reload(); };
-  window.bring('art.js?v=9ce598a4').then(() => window.bring('menu.js?v=30791a02')).catch(lost);
+  window.bring('art.js?v=79d9ba87').then(() => window.bring('menu.js?v=bc3af227')).catch(lost);
 }
 </script>
 </body>
