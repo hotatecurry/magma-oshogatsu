@@ -54,17 +54,29 @@ function tickSong() {
 }
 
 // ---- 「開始！」。押して始まった所(もう1回も同じ)でゲームを止め、真ん中に字を出し、消えてから動かす。前の4本だけ。初喧嘩は自分の「一本目」「開始！」を出す
-const GO = { pop: 7, out: 52, end: 60 }; let hold = 0;   // hold=字が出てからのコマ。0は出ていない
+const GO = { pop: 7, out: 52, end: 60 }; let hold = 0, re = 0;   // hold=「開始！」が出てからのコマ re=「再開！」が出てからのコマ。0は出ていない
 function tickGo() { const s = room.state(); if (!s || s.demo || s.g !== room.g) { if (s && s.demo) room.g = null; go2(); return; } if (++hold > GO.end) go2(); }   // 字の間に「もう1回」なら出し直す。「遊び方」なら引っ込めて、閉じた時に出す
 /** 案内の字(「画面を連打！」「押すと上がる」)を飛ばして描かせる。案内は「開始！」が消えてから(本人) */
 const GUIDE = { matsu: ['t_hit'], tako: ['t_push', 't_free'] };
 function quiet(r, f) { const L = (GUIDE[r.name] || []).map(k => r.win.SPR.at[k]), q = r.root.getElementById('cv').getContext('2d'), old = q.drawImage; if (!L.length) return f(); q.drawImage = function (i, ...a) { if (!L.some(s => [0, 1, 2, 3].every(j => s[j] === a[j]))) old.call(q, i, ...a); }; try { f(); } finally { q.drawImage = old; } }
 /** 字を引っ込めて、止めていたゲームを動かす */
 function go2() { hold = 0; room.gap = true; room.go.style.display = 'none'; for (const f of pile.splice(0)) requestAnimationFrame(f); }
-function drawGo() {
-  const v = room.go, r = room.root.getElementById('cv').getBoundingClientRect(), q = v.getContext('2d'), i = art.start, n = hold, z = 1 + (1 - Math.min(1, n / GO.pop)) * 1.2; v.style.cssText = `position:fixed;display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;pointer-events:none;image-rendering:pixelated`;
+function drawGo(i = art.start, n = hold) {
+  const v = room.go, r = room.root.getElementById('cv').getBoundingClientRect(), q = v.getContext('2d'), z = 1 + (1 - Math.min(1, n / GO.pop)) * 1.2; v.style.cssText = `position:fixed;display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;pointer-events:none;image-rendering:pixelated`;
   q.setTransform(3, 0, 0, 3, 0, 0); q.imageSmoothingEnabled = false; q.clearRect(0, 0, W, H); q.globalAlpha = n > GO.out ? Math.max(0, 1 - (n - GO.out) / (GO.end - GO.out + 1)) : 1; q.drawImage(i, Math.round(W / 2 - i.width * z / 2), Math.round(H / 2 - i.height * z / 2), Math.round(i.width * z), Math.round(i.height * z)); q.globalAlpha = 1;   // 大きい所から縮んで出て、終わりは薄れて消える
 }
+
+// ---- 「再開！」(2027-01-01、本人)。「続ける」の後と、横から縦に戻した後。字の間は still のまま(絵も音も止めた所で待つ)。消えた時に拍子木を1つ打って動かす
+/** 「再開！」を出す場面か。「開始！」の途中・あそびかた・初喧嘩の選ぶ画面や技表では出さない */
+function cue() { if (!room || hold || room.fresh() || !midway()) return false; const s = room.win['__' + room.name], id = k => room.root.getElementById(k); return !s.demo && (room.name !== 'vs' || s.scene === 'play' && s.g.ph === 'fight' && id('waza').hidden && id('menu').hidden); }
+/** 止めていたゲームを、字を出してから動かす。字が要らない場面なら、すぐ動かす */
+function resume() { $('side').hidden = true; if (halt || side) return; if (cue()) { re = 1; rest = 0; } else go(); }
+function unRe() { if (re && room) room.go.style.display = 'none'; re = 0; }
+function tickRe() { if (cue() && ++re <= GO.end) return; const a = re > GO.end; go(); if (a && ac) { const t = performance.now(); ac.resume().then(() => { if (performance.now() - t < 200) play('ki', .8); }).catch(() => {}); } }
+const HOLDS = ['tako', 'vs'];   // 押し続けて遊ぶゲーム。止まっている間に置いた指がまだ乗っていたら、動き出した時に押したことにする。ほかは、置いた指を数えない
+addEventListener('pointermove', e => { const h = room && room.held.get(e.pointerId); if (h) { h.x = e.clientX; h.y = e.clientY; } }, true);
+for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (room) room.held.delete(e.pointerId); }, true);
+function press() { const L = [...room.held]; room.held.clear(); if (HOLDS.includes(room.name) && cue()) for (const [id, h] of L) h.to.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, pointerId: id, pointerType: h.type, isPrimary: h.first, button: 0, buttons: 1, clientX: h.x, clientY: h.y })); }
 
 // ---- 終わった後のボタン(2026-12-30、本人)。失敗=「再挑戦」「戻る」、成功=「戻る」だけ。前の4本だけ(初喧嘩は自分で出す)。ゲームが「もう1回」の字(t_again)を描こうとした時を合図にし、字は描かせない
 const REST = 18, ARM = 12;   // REST=指が休むのを待つコマ(連打の続きで押させない) ARM=出てから、押せるようになるまで
@@ -91,10 +103,10 @@ function enter(name, show = '') {
   const shim = () => new Proxy(ac, { get: (t, k) => { if (k === 'destination') return bus; if (k === 'state' && hold) return 'suspended'; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
   const win = { AudioContext: function () { if (!ac) throw Error('音が使えない'); if (!bus) plug(); return shim(); }, __menuHome: leave, __menuShow: show }, doc = { getElementById: id => root.getElementById(id), querySelectorAll: s => root.querySelectorAll(s), get activeElement() { return root.activeElement; }, createElement: t => document.createElement(t), addEventListener: listen(document), body: G.own ? host : document.body, get hidden() { return document.hidden; } };
   class Eye extends ResizeObserver { constructor(f) { super((...a) => { if (alive) f(...a); }); eyes.push(this); } }
-  root.addEventListener('pointerdown', e => { if (!hold && !over() || e.target.closest('button, select')) return; e.stopImmediatePropagation(); room.ask.rest = 0; }, true);   // 「開始！」の間と、終わった後は、画面を押しても数えない。離した方は必ず渡す
+  root.addEventListener('pointerdown', e => { if (!hold && !still && !over() || e.target.closest('button, select, #waza, #menu')) return; e.stopImmediatePropagation(); room.ask.rest = 0; if (still && !e.button) room.held.set(e.pointerId, { to: e.composedPath()[0], x: e.clientX, y: e.clientY, type: e.pointerType, first: e.isPrimary }); }, true);   // 「開始！」の間と、止めている間と、終わった後は、画面を押しても数えない。離した方は必ず渡す
   const go = document.createElement('canvas'); go.width = W * 3; go.height = H * 3; go.style.cssText = 'position:fixed;display:none'; root.append(go); if (ac && !bank.ki) grab('hane').then(o => unpack(o, /^(don|ki)$/)).catch(() => {}); hold = 0; let at = 0, skew = 0;
   const list = ['再挑戦', '戻る'].map((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = 'position:fixed;display:none'; b.setAttribute('aria-label', s); b.addEventListener('pointerdown', () => { const a = room && room.ask; if (a && a.t > ARM) { a.down = true; a.press = i; } }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(k, () => { if (room) room.ask.press = -1; }); b.onclick = e => { if (!room || e.detail && !room.ask.down) return; room.ask.down = false; pick(i); }; root.append(b); return b; });   // 出る前から触っていた指では、押したことにしない
-  room = { name, show, win, root, host, go, ask: { list, t: 0, rest: 0, wait: 0, sel: 0, press: -1, cue: false, down: false, key: false, win: false }, g: null, gap: false, state: () => name === 'vs' ? null : win['__' + name], fresh() { const s = this.state(); return !!s && !!s.g && !!s.on && !s.demo && !s.g.over && s.g !== this.g; }, renew(was) { plug(); const s = win['__' + name]; if (s) s.renew(was); }, free: () => name === 'vs' && !!win.__vs && win.__vs.dev !== 'touch', end() { alive = false; for (const [t, k, g, o] of ears) t.removeEventListener(k, g, o); for (const o of eyes) o.disconnect(); if (bus) { bus.gain.setTargetAtTime(0, ac.currentTime, .03); setTimeout(() => bus.disconnect(), 300); } host.remove(); } };
+  room = { name, show, win, root, host, go, ask: { list, t: 0, rest: 0, wait: 0, sel: 0, press: -1, cue: false, down: false, key: false, win: false }, g: null, gap: false, held: new Map(), state: () => name === 'vs' ? null : win['__' + name], fresh() { const s = this.state(); return !!s && !!s.g && !!s.on && !s.demo && !s.g.over && s.g !== this.g; }, renew(was) { plug(); const s = win['__' + name]; if (s) s.renew(was); }, free: () => name === 'vs' && !!win.__vs && win.__vs.dev !== 'touch', end() { alive = false; for (const [t, k, g, o] of ears) t.removeEventListener(k, g, o); for (const o of eyes) o.disconnect(); if (bus) { bus.gain.setTargetAtTime(0, ac.currentTime, .03); setTimeout(() => bus.disconnect(), 300); } host.remove(); } };
   G.run(win, doc, listen(window), f => { const h = t => {
     if (!alive) return; if (still || hold) { pile.push(h); return; } const me = room; if (me.gap) { me.gap = false; skew = t - at - 1000 / 60; }   // skew=字を出していた分。ゲームの時計には無かったことにする
     if (me.fresh()) { me.g = me.state().g; hold = 1; quiet(me, () => f(at)); if (bank.ki && bank.don) { play('ki', .9); play('ki', .9, 1, .1); play('don', 1, 1, .2); } else play('fx_slam', .9); return; } at = t - skew; f(at);   // 始まった所。時刻を進めずに1枚だけ描かせて、止める
@@ -109,45 +121,51 @@ function curtain(f) { if (busy) return; busy = true; cutSong(); $('veil').classL
 let ready2 = false, loading = false, want = null; const wait = s => { $('boot').textContent = s; $('boot').hidden = !s; };
 function heavy() {
   if (ready2 || loading) return; loading = true;
-  window.bring('games.js?v=92213b5b').then(() => { tune(); ready2 = true; loading = false; const f = want; want = null; if (f) { wait(''); busy = false; f(); } ['mochi', 'hane', 'matsu', 'tako', 'vs'].reduce((p, n) => p.then(() => grab(n)).catch(() => {}), Promise.resolve()); },
+  window.bring('games.js?v=1e4fb1de').then(() => { tune(); ready2 = true; loading = false; const f = want; want = null; if (f) { wait(''); busy = false; f(); } ['mochi', 'hane', 'matsu', 'tako', 'vs'].reduce((p, n) => p.then(() => grab(n)).catch(() => {}), Promise.resolve()); },
     () => { loading = false; if (!want) return; want = null; busy = false; wait('うまく よみこめなかった\nタップで もどる'); $('boot').onclick = () => { $('boot').onclick = null; wait(''); }; });
 }
 /** ゲーム本体が要ることをする。まだ読めていなければ、待たせてから */
 function need(f) { want = f; busy = true; wait('よみこみ中…'); heavy(); }
 function choose(i) { const q = LIST[i]; if (!open || room || busy || i > 3 && (!five || dropT)) return; if (!q.game) { play('fx_thud', .5, 1.4); return; } if (!ready2) return need(() => choose(i)); mum(); play('fx_slap', .8, 1.1); curtain(() => { $('menu').hidden = true; fresh = ''; downT = 0; enter(q.game); }); }
-function leave() { if (!room || busy) return; curtain(() => { room.end(); room = null; hold = 0; pile.length = 0; if (halt) { halt = false; if (!side) go(); } $('menu').hidden = false; downT = fresh ? PRESS : 0; fit(); label(); }); }
+function leave() { if (!room || busy) return; curtain(() => { room.end(); room = null; hold = re = 0; pile.length = 0; if (halt) { halt = false; if (!side) go(); } $('menu').hidden = false; downT = fresh ? PRESS : 0; fit(); label(); }); }
 // ---- 遊んでいる途中で「メニューへ」を押した時の念押し(2027-01-01、本人の案。誤タップで終わらせないため)。始まる前と、終わった後は、聞かずに戻る。出ている間は、横持ちの時と同じに、ゲームも音も止める
-const REFUGE = 500, CALM = 350; let halt = false, quitAt = 0, tapAt = 0, calmTap = false;   // halt=念押しが出ている間と、「続ける」の後に動き出すまで REFUGE=「続ける」から動き出すまで CALM=これだけ指が休んでから押した時だけ効く(連打の続きで押させない)
+const REFUGE = 500, CALM = 350, SETTLE = 400; let halt = false, quitAt = 0, tapAt = 0, calmTap = false;   // halt=念押しが出ている間と、「続ける」の後に動き出すまで REFUGE=「再開！」を出さない場面で、「続ける」から動き出すまで SETTLE=縦に戻してから「再開！」を出すまで CALM=これだけ指が休んでから押した時だけ効く(連打の続きで押させない)
 /** 遊んでいる途中か。あそびかたを途中で開いた時は、閉じた後の続きで見る */
 function midway() {
   const s = room.win['__' + room.name]; if (!s || room.show) return false; const d = s.demo; if (room.name === 'vs') { if (d) return !!d.back && d.back.scene !== 'title' && !d.back.g.over; return s.scene !== 'title' && !s.ask.length && !(s.scene === 'play' && s.g.over && s.g.over !== 'win'); }
   return d ? !!d.back && !d.back.g.over : !!s.on && !!s.g && !s.g.over;
 }
-function askQuit(e) {
-  if (!room || busy || still || !$('quit').hidden) return; if (e && e.detail) e.currentTarget.blur(); if (!midway()) return leave();
-  dispatchEvent(new Event('blur')); still = halt = true; if (ac) ac.suspend().catch(() => {}); quitZ(); $('quit').hidden = false; room.host.inert = true; quitAt = tapAt = performance.now(); calmTap = false; $('cont').focus({ preventScroll: true });   // blur=押している指を、ゲームに離させる
+function askQuit(e, n = 0) {
+  if (!room || busy || still && !re || !$('quit').hidden) return; if (e && e.detail) e.currentTarget.blur(); const s = room.win.__vs; if (s && s.scene === 'play' && s.g.over && !s.g.overT && n < 6) { requestAnimationFrame(() => askQuit(null, n + 1)); return; } watch(); if (!midway()) return leave(); unRe(); room.held.clear();
+  dispatchEvent(new Event('blur')); still = halt = true; if (ac) ac.suspend().catch(() => {}); quitZ(); $('quit').hidden = false; room.host.inert = true; quitAt = tapAt = performance.now(); calmTap = false; $('cont').focus({ preventScroll: true });   // 初喧嘩は、勝ちが決まった次のコマで「使えるようになった」を覚えるので、そこまで進めてから止める watch=勝ったちょうどそのコマに押されても、記録を落とさない blur=押している指を、ゲームに離させる
 }
 const quitZ = () => $('quit').style.setProperty('--z', Math.min(innerWidth / W, innerHeight / H)); addEventListener('resize', quitZ);
 $('quit').addEventListener('pointerdown', () => { const t = performance.now(); calmTap = t - tapAt > CALM; tapAt = t; }, true);
 /** 押したことにしてよいか。キー(detail が 0)は、出てすぐだけ受けない */
 const sober = e => !side && !$('quit').hidden && (e.detail ? calmTap : performance.now() - quitAt > CALM);
 $('quit').firstElementChild.style.backgroundImage = `url(${window.ART.quit})`; $('cont').style.backgroundImage = `url(${window.ART.b_cont})`; $('bye').style.backgroundImage = `url(${window.ART.b_quit})`;
-$('cont').onclick = e => { if (!sober(e)) return; $('quit').hidden = true; room.host.inert = false; setTimeout(() => { if (!halt || busy) return; halt = false; if (!side) go(); }, REFUGE); };
-$('bye').onclick = e => { if (!sober(e)) return; $('quit').hidden = true; leave(); };
+$('cont').onclick = e => { if (!sober(e)) return; $('quit').hidden = true; room.host.inert = false; setTimeout(() => { if (!halt || busy) return; halt = false; if (!side) resume(); }, cue() ? 0 : REFUGE); };
+$('bye').onclick = e => { if (!sober(e)) return; $('quit').hidden = true; if (sealed()) watch(true); leave(); };
+/** 勝ちは決まっていて、「勝ち」になる前の芝居の途中か(2027-01-01、本人：抜けても記録を付ける)。羽根つき=最後の墨を塗る所、初喧嘩=とどめの後。ほかの3本は、決まったコマに「勝ち」になる */
+function sealed() {
+  const s = room.win['__' + room.name]; if (room.name === 'vs') return s.settle(); if (room.name !== 'hane') return false;
+  const g = s.demo ? s.demo.back && s.demo.back.g : s.g, T = s.C.T; return !!g && !g.over && g.loser === 'm' && (g.ph === 'fall' || g.ph === 'paint') && g.ink.m + (g.ph === 'fall' || g.n >= T.paint - 40 ? 1 : 0) >= T.ink;
+}
 addEventListener('keydown', e => { if ($('quit').hidden || side) return; if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) $('cont').click(); } else if (e.key === 'ArrowLeft') $('cont').focus(); else if (e.key === 'ArrowRight') $('bye').focus(); });
 /** 初めて勝ったら覚えておき、メニューに戻った時にハンコを押す。もう済んでいれば何もしない */
-function watch() { const q = LIST.find(e => e.game === room.name); if (!stamps[room.name] && q.won(room.win)) { fresh = room.name; stamps[room.name] = 1; try { localStorage.setItem(KEY, JSON.stringify(stamps)); } catch {} } }
+function watch(sure = false) { const q = LIST.find(e => e.game === room.name); if (!stamps[room.name] && (sure || q.won(room.win))) { fresh = room.name; stamps[room.name] = 1; try { localStorage.setItem(KEY, JSON.stringify(stamps)); } catch {} } }
 
-// ---- 横持ち。スマホを横にしたら全部止めて、マグマが断る。縦に戻したら続きから(持ち直す間、1秒だけ待つ)。パソコンとタブレットでは出さない
+// ---- 横持ち。スマホを横にしたら全部止めて、マグマが断る。縦に戻したら続きから(遊んでいる途中なら「再開！」を出す。ほかは、持ち直す間、1秒だけ待つ)。パソコンとタブレットでは出さない
 const flat = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)'), WAIT = 1000, lying = () => flat.matches && !(room && room.free());   // 初喧嘩をパッドで遊んでいる間だけは、横でもよい
 /** 案内が出ている時に、パッドのボタンが押されたら、初喧嘩をパッドに切り替える */
 function padUp() { if (!side || !room || room.name !== 'vs') return; try { if ([...navigator.getGamepads()].some(p => p && p.connected && p.buttons.some(b => b.pressed))) room.win.__vs.use('pad'); } catch {} }
 function turn() {
   if (lying() === side) { if (side) refuse(); return; } side = !side; sideAt = 0; sideW = ''; clearTimeout(back); const el = $('side'); el.hidden = false; el.className = side ? '' : 'wait';
-  if (!side) { back = setTimeout(go, room ? WAIT : 0); return; }
+  if (!side) { back = setTimeout(resume, !room ? 0 : cue() ? SETTLE : WAIT); return; }
+  unRe(); if (room) room.held.clear();
   if (!still) { dispatchEvent(new Event('blur')); still = true; if (ac) ac.suspend().catch(() => {}); } refuse();   // blur=押している指を、ゲームに離させる
 }
-function go() { $('side').hidden = true; if (halt) return; still = false; if (ac && !document.hidden) ac.resume().catch(() => {}); for (const f of pile.splice(0)) requestAnimationFrame(f); if (room) dispatchEvent(new Event('touchend')); }   // touchend=止まっている間に入った部屋の音を起こす
+function go() { $('side').hidden = true; if (halt) return; unRe(); still = false; if (room && !hold) room.gap = true; if (ac && !document.hidden) ac.resume().catch(() => {}); for (const f of pile.splice(0)) requestAnimationFrame(f); if (room) { dispatchEvent(new Event('touchend')); press(); } }   // gap=止まっていた分を、ゲームの時計から抜く touchend=止まっている間に入った部屋の音を起こす
 /** 案内の画面。マグマはひたすらタバコを吸っている。t=時刻(ミリ秒)。吸う→ふーっと吐く→手元で煙が上がる、の5秒をくり返す */
 let sideAt = 0, sideN = -1, sideW = '';
 function smoke(q, X, top, n) {
@@ -277,9 +295,9 @@ function fit() { const r = $('wall').getBoundingClientRect(), k = Math.min(r.wid
 let last = 0, rest = 0;
 function tick() { frame++; shake *= .8; if (opT && !busy) opTick(); if (downT > 0 && !busy && --downT === 0) { play('fx_slam', .9); shake = 4; promise(fresh); fresh = ''; } if (open && !busy) tickSay();
   if (open && !five && !busy && !fresh && $('sure').hidden && $('omoide').hidden && ready() && ++waitT > 45) { waitT = 0; if (first(IKARI)) curtain(() => begin(IK)); else { fall(); label(); } } else if (dropT > 0) { const n = DROP.all - --dropT; if (n === DROP.hit) { play('fx_slam', 1, .7); play('fx_thud', 1, .7); shake = 12; } else if (n === DROP.hop) { play('fx_thud', .5, .9); shake = 3; } } }   // 最後のハンコの少し後に、若手が怒る芝居。その後、初喧嘩の札が落ちてくる
-function loop(t) { padUp(); if (lying() !== side) turn(); if (side && Math.floor(t / 50) !== sideN) { sideN = Math.floor(t / 50); refuse(t); } if (still) { last = t; rest = 0; requestAnimationFrame(loop); return; } rest = Math.min(80, rest + t - last); last = t; if (room) { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; if (hold) tickGo(); tickAsk(); } if (hold) drawGo(); if (room.ask.t) drawAsk(); watch(); } else { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; tick(); } tickSong(); draw(); } requestAnimationFrame(loop); }
+function loop(t) { padUp(); if (lying() !== side) turn(); if (side && Math.floor(t / 50) !== sideN) { sideN = Math.floor(t / 50); refuse(t); } if (still) { rest = re ? Math.min(80, rest + t - last) : 0; last = t; while (re && rest >= 1000 / 60 - .5) { rest -= 1000 / 60; tickRe(); } if (re) drawGo(art.again, re); requestAnimationFrame(loop); return; } rest = Math.min(80, rest + t - last); last = t; if (room) { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; if (hold) tickGo(); tickAsk(); } if (hold) drawGo(); if (room.ask.t) drawAsk(); watch(); } else { while (rest >= 1000 / 60 - .5) { rest -= 1000 / 60; tick(); } tickSong(); draw(); } requestAnimationFrame(loop); }
 addEventListener('resize', fit); new ResizeObserver(fit).observe($('wall')); fit(); label(); document.addEventListener('touchmove', e => { if (!e.composedPath().some(n => n.id === 'waza' || n.id === 'menu' && n !== $('menu'))) e.preventDefault(); }, { passive: false });   // 初喧嘩の技表とボタンの設定だけは、指で送れる
 addEventListener('keydown', e => { if (!open && !still && !soto && !e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); gate.click(); } });
-window.__menu = { get open() { return open; }, get room() { return room; }, get ac() { return ac; }, get busy() { return busy; }, get mute() { return mute; }, get stamps() { return stamps; }, get downT() { return downT; }, get frame() { return frame; }, get out() { return out; }, get side() { return side; }, get still() { return still; }, get halt() { return halt; }, midway: () => !!room && midway(), get ask() { return room && room.ask.t > ARM ? (room.ask.win ? ['back'] : ['retry', 'back']) : null; }, get hold() { return hold || (room && room.fresh() ? 1 : 0); }, get five() { return five; }, get dropT() { return dropT; }, get opT() { return opT; }, set opT(v) { opT = v; }, OP, IK, get act() { return act; }, set act(v) { act = v; }, draw, song, bank, buttons, leave, choose, KEPT, MOVIES, get rerun() { return rerun; }, get soto() { return soto; }, get stale() { return stale; }, SAY, get sayW() { return sayW; }, get sayT() { return sayT; }, set sayT(v) { sayT = v; } };
+window.__menu = { get open() { return open; }, get room() { return room; }, get ac() { return ac; }, get busy() { return busy; }, get mute() { return mute; }, get stamps() { return stamps; }, get downT() { return downT; }, get frame() { return frame; }, get out() { return out; }, get side() { return side; }, get still() { return still; }, get halt() { return halt; }, get re() { return re; }, midway: () => !!room && midway(), get ask() { return room && room.ask.t > ARM ? (room.ask.win ? ['back'] : ['retry', 'back']) : null; }, get hold() { return hold || (room && room.fresh() ? 1 : 0); }, get five() { return five; }, get dropT() { return dropT; }, get opT() { return opT; }, set opT(v) { opT = v; }, OP, IK, get act() { return act; }, set act(v) { act = v; }, draw, song, bank, buttons, leave, choose, KEPT, MOVIES, get rerun() { return rerun; }, get soto() { return soto; }, get stale() { return stale; }, SAY, get sayW() { return sayW; }, get sayT() { return sayT; }, set sayT(v) { sayT = v; } };
 flat.addEventListener('change', turn); addEventListener('resize', turn); Promise.all(load).then(() => { turn(); last = performance.now(); draw(); wait(''); requestAnimationFrame(t => { last = t; loop(t); }); heavy(); });
 }
